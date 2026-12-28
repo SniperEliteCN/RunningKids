@@ -619,6 +619,10 @@ button:disabled{cursor:not-allowed; opacity:.55}
 var QUESTION_BANK = [];
 var BANK_READY = false, BANK_LOAD_ERROR = "";
 
+/* 发布信息：每次发布新版本只改此处（版本标识 + 发布时间），关于弹窗自动读取；
+   同时同步首屏骨架的静态版本标识（不依赖脚本，用于微信容器诊断） */
+const BUILD_INFO = { version: "2026-12-28 版", releasedAt: "2026-12-28 21:16" };
+
 /* 自定义题库：直接往这个数组里加题，或写入 localStorage 的 xscg_bank_custom，启动时会自动合并 */
 const CUSTOM_BANK = [];
 
@@ -3539,6 +3543,7 @@ const UI = {
     this.subModal.innerHTML = `<div class="qcard">
       <div class="qhead"><span class="qbadge">${SVG_ICON.info}关于</span><button class="link-btn" id="btn-about-close">关闭</button></div>
       <div class="about-body">
+        <p>版本：${BUILD_INFO.version} · 发布时间：${BUILD_INFO.releasedAt}</p>
         <p>本作品受《中华人民共和国著作权法》保护。仅供个人使用，未经许可，不得复制、修改、分发或商业使用。</p>
         <p>联系：<a href="mailto:AngeiCN@139.com">AngeiCN@139.com</a></p>
       </div>

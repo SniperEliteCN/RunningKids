@@ -4,11 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>小朋友向前冲！ · 离线版</title>
-  <meta property="og:title" content="小学生益智类闯关游戏">
-  <meta property="og:description" content="答对题、走地图、逛遍地标。小学语文数学英语科学，一起来挑战！">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sniperelitecn.github.io/RunningKids/">
-  <meta property="og:image" content="https://sniperelitecn.github.io/RunningKids/cover.png">
 <style>
 /* ==================== 样式区 ==================== */
 :root{
@@ -2000,11 +1995,13 @@ const Game = {
   rollDice(done){
     if(this.rolling) return;
     this.rolling = true;
+    /* 掷骰瞬间锁定掷骰者，日志与后续移动/答题全程共用同一玩家对象，避免回合切换造成归属错位 */
+    const roller = this.currentPlayer();
     Sound.play("dice");
     UI.setDiceRolling(true);
     let count = 0;
     this._diceIv = setInterval(()=>{
-      if(this.phase !== "playing"){ clearInterval(this._diceIv); this._diceIv = null; this.rolling = false; return; }
+      if(this.phase !== "playing"){ clearInterval(this._diceIv); this._diceIv = null; this.rolling = false; this.busy = false; return; }
       this.diceValue = 1 + Math.floor(Math.random()*6);
       UI.renderDice();
       if(++count >= 8){
@@ -2012,8 +2009,8 @@ const Game = {
         this.diceValue = 1 + Math.floor(Math.random()*6);
         UI.setDiceRolling(false);
         UI.renderDice();
-        this.addLog(this.currentPlayer().name + " 掷出了 " + this.diceValue + " 点");
-        done(this.diceValue);
+        this.addLog((roller ? roller.name : "") + " 掷出了 " + this.diceValue + " 点");
+        done(this.diceValue, roller);
       }
     }, 65);
   },
@@ -2040,7 +2037,8 @@ const Game = {
     let left = Math.abs(delta);
     const tick = ()=>{
       if(this.phase !== "playing") return;
-      if(left <= 0){ this.busy = false; this.setPawnStep(1000, true); UI.renderGame(); done(); return; }
+      /* busy 不在此处提前释放：统一由 finishTurn() 释放，避免延时切回合的窗口内再次掷骰 */
+      if(left <= 0){ this.setPawnStep(1000, true); UI.renderGame(); done(); return; }
       if(dir > 0){
         p.pos = Math.min(goal, p.pos + 1);
         p.progress = Math.max(0, p.pos + 1);
@@ -2220,7 +2218,8 @@ const Game = {
     let left = Math.abs(delta);
     const tick = ()=>{
       if(this.phase !== "playing") return;
-      if(left <= 0){ this.busy = false; this.setPawnStep(1000, true); UI.renderGame(); done(); return; }
+      /* busy 不在此处提前释放：统一由 finishTurn() 释放，避免延时切回合的窗口内再次掷骰 */
+      if(left <= 0){ this.setPawnStep(1000, true); UI.renderGame(); done(); return; }
       if(dir > 0){
         p.pos = Math.min(goal, p.pos + 1);
         p.progress = Math.max(0, p.pos + 1);
@@ -2233,7 +2232,7 @@ const Game = {
       UI.renderGame();
       if(p.pos >= goal){
         /* 抵达 Finish 也走满最后一格再回调，避免结算页抢在棋子到位前弹出 */
-        this.later(()=>{ this.busy = false; this.setPawnStep(1000, true); done(); }, stepMs);
+        this.later(()=>{ this.setPawnStep(1000, true); done(); }, stepMs);
         return;
       }
       this.later(tick, stepMs);
@@ -2453,8 +2452,9 @@ const Game = {
         this.later(()=>this.finishTurn(), 950);
         return;
       }
-      this.rollDice((d)=>{
-        this.moveSteps(p, d, ()=>this.resolveCell(p, true));
+      this.rollDice((d, actor)=>{
+        const who = actor || p;
+        this.moveSteps(who, d, ()=>this.resolveCell(who, true));
       });
     }, 650);
   },
@@ -3852,7 +3852,7 @@ const UI = {
         return;
       }
       Game.busy = true; UI.renderGame();
-      Game.rollDice((d)=>{ Game.moveSteps(p, d, ()=>Game.resolveCell(p, false)); });
+      Game.rollDice((d, actor)=>{ const who = actor || p; Game.moveSteps(who, d, ()=>Game.resolveCell(who, false)); });
     };
   },
   renderTopbar(){
@@ -4470,8 +4470,8 @@ const UI = {
           : "本轮完成闯关的玩家按分数排名，" + w.score + " 分最高，赢得本局！")
       : "从 Start 出发，率先抵达 Finish（闯过 " + goal + " 关）赢得本局！星星与分数不计入胜负。";
     const banner = winners.length > 1
-      ? winners.map(x=>x.avatar + " " + this.esc(x.name)).join("、") + " 并列第一名！"
-      : (w ? w.avatar + " " + this.esc(w.name) + " 获胜啦！" : "本局结束！");
+      ? winners.map(x=>avatarHTML(x.avatar) + " " + this.esc(x.name)).join("、") + " 并列第一名！"
+      : (w ? avatarHTML(w.avatar) + " " + this.esc(w.name) + " 获胜啦！" : "本局结束！");
     this.root.innerHTML = `<div class="page"><div class="result-card">
       <div class="winner-emoji">${SVG_ICON.party}${SVG_ICON.trophy}${SVG_ICON.party}</div>
       <div class="winner-banner">${banner}</div>
